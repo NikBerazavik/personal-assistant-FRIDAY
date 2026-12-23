@@ -84,7 +84,7 @@ await check("Can list projects", async () => {
   const projects = await listProjects();
   return `${projects.length} project(s)`;
 });
-await check("State page readable (watcher memory, brief catch-up)", async () => {
+await check("State page readable (brief catch-up, chat memory)", async () => {
   const { state } = await openStore();
   return `${Object.keys(state).length} key(s) stored`;
 });
