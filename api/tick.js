@@ -4,7 +4,6 @@ import { sendMessage, ensureButtonUpdates } from "../lib/telegram.js";
 import { taskKeyboard } from "../lib/buttons.js";
 import { authorized } from "../lib/auth.js";
 import { today, addDays, daysBetween } from "../lib/dates.js";
-import { runWatcher } from "../lib/watcher.js";
 import { openStore } from "../lib/state.js";
 import {
   BRIEF_SLOT,
@@ -26,14 +25,13 @@ import {
 } from "../lib/schedule.js";
 
 // Called every 30 minutes by an external scheduler (see README). Deterministic,
-// no Claude call. Each tick does up to five independent jobs, in this order,
+// no Claude call. Each tick does up to four independent jobs, in this order,
 // so a failure or a slow site in one never blocks the others:
 //  1. the morning brief (once a day, from 09:00);
-//  2. the MacBook watcher (once a day, after the brief);
-//  3. the reminder for the slot that is due now, if any (at 21:00: the
+//  2. the reminder for the slot that is due now, if any (at 21:00: the
 //     evening wrap-up and the preview of tomorrow);
-//  4. a ping for timed tasks starting in this half hour;
-//  5. once a day, a check that Telegram delivers button taps.
+//  3. a ping for timed tasks starting in this half hour;
+//  4. once a day, a check that Telegram delivers button taps.
 //
 // What already ran today is recorded on the state page (lib/state.js). That
 // record is what lets a missed or failed 09:00 brief go out on a later tick,
@@ -55,9 +53,7 @@ export default async function handler(req, res) {
   const now = new Date();
   const date = today();
 
-  let storeError = null;
   const store = await openStore().catch((err) => {
-    storeError = err;
     console.error("State page unavailable:", err.message);
     return null;
   });
@@ -103,20 +99,7 @@ export default async function handler(req, res) {
     }
   }
 
-  // 2. MacBook watcher. Runs after the brief so it can never hold the brief up.
-  if (forced ? forced === BRIEF_SLOT : dailyDue(now, doneToday("watcher"))) {
-    try {
-      if (!store) throw storeError;
-      result.watcher = await runWatcher({ store, dry });
-      await markDone("watcher");
-    } catch (err) {
-      console.error("MacBook watcher failed:", err);
-      result.watcher = { error: err.message };
-      await reportFailure("watcher", `MacBook watcher failed: ${err.message}${retryNote}`);
-    }
-  }
-
-  // 3. Reminder or preview for the slot due now.
+  // 2. Reminder or preview for the slot due now.
   if (slot && slot !== BRIEF_SLOT && (forced || !doneToday(slot))) {
     try {
       result.reminder = await runReminder(slot, date, { dry, store, now });
@@ -129,7 +112,7 @@ export default async function handler(req, res) {
     }
   }
 
-  // 4. Exact-time pings. Not retried: a ping that misses its half hour is late.
+  // 3. Exact-time pings. Not retried: a ping that misses its half hour is late.
   try {
     result.pings = await runPings(date, { dry, store, now, shown });
   } catch (err) {
@@ -139,7 +122,7 @@ export default async function handler(req, res) {
     await reportFailure("pings", `Reminder pings failed: ${err.message}`);
   }
 
-  // 5. Buttons only work if Telegram sends taps to the bot. A webhook
+  // 4. Buttons only work if Telegram sends taps to the bot. A webhook
   // registered before buttons existed only asks for messages; fix that here
   // rather than relying on a manual step.
   if (!dry && doneToday("webhook check") !== true) {

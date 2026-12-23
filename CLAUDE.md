@@ -14,7 +14,7 @@ Nothing runs unless something calls it. Check these before blaming code:
   if not.
 - `/api/tick`: must be called every 30 minutes by an **external scheduler**
   (cron-job.org) with `Authorization: Bearer <CRON_SECRET>`. It sends the morning
-  brief, the slot reminders, the 21:00 preview and runs the MacBook watcher.
+  brief, the slot reminders and the 21:00 preview.
   There is no Vercel cron (free plan = once a day, ±1h). If the scheduler is
   missing or misconfigured, all of these go silent with no error anywhere.
 - The state page (`NOTION_STATE_PAGE_ID`) records what went out each day. If it

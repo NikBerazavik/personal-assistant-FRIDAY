@@ -187,7 +187,7 @@ webhook registered before buttons existed is fixed automatically by the first
 ### 7. Set up the scheduler (required)
 
 **Without this step the bot only answers messages. It sends no morning brief,
-no reminders, no 21:00 preview and no MacBook alerts.** Vercel's free plan can
+no reminders and no 21:00 preview.** Vercel's free plan can
 only run a job once a day, so an outside service has to call the bot every 30
 minutes.
 
@@ -306,47 +306,25 @@ Someday (unschedule), ✖️ Drop (Cancelled). After a tap the message gets a li
 saying what changed, and that task's buttons disappear.
 
 **Nothing is sent twice, and a missed brief is caught up.** Each tick records
-on the state page (`NOTION_STATE_PAGE_ID`, see MacBook watcher) what already
+on the state page (`NOTION_STATE_PAGE_ID`, see State page) what already
 went out today. A repeated call in the same slot sends nothing. If the 09:00
 brief does not go out (the call never arrived, Notion or Telegram failed), the
 next tick tries again, every 30 minutes until 21:00, and the brief says it is
-late. A failure is reported once a day, not on every retry. The brief always
-runs before the MacBook watcher, so a slow CompAsia page cannot hold it up, and
-every outside request has a timeout. Without the state page, jobs only run in
+late. A failure is reported once a day, not on every retry. Every outside
+request has a timeout. Without the state page, jobs only run in
 their slot window, with no catch-up.
 
 Test without sending: `/api/tick?slot=11:00&dry=1`. Forcing a slot ignores what
 already ran today; a dry run records nothing.
 
-## MacBook watcher
+## State page
 
-At the 09:00 tick, `lib/watcher.js` reads https://compasia.co.th/collections/macbooks
-and sends a separate Telegram message when a new MacBook Pro appears that is a
-16 inch OR has an M4 or newer chip (edit `WANTED` in the file to change this).
-No AI involved. It also messages when the page lists products it cannot read
-(layout changed, scraper broken), when a product that is not a MacBook Pro, Air or
-Neo shows up (Air and Neo are ignored), and once a week as a "still alive" check
-if nothing else was sent. An empty shop (0 listings) is mentioned once a week, not
-daily.
+Vercel keeps no files between runs, so the bot remembers things on a Notion
+page: what already went out today, which tasks were pinged or asked about, and
+the last few chat messages. It holds one code block per stored item (captioned
+`state:<name>`); leave them as they are.
 
-It remembers what it has already seen in a Notion page, since Vercel keeps no
-files between runs. That page holds one code block per stored item (captioned
-`state:<name>`); leave them as they are. An empty or blocked page does not erase that memory, and a
-listing is forgotten 30 days after it was last on the page. Accessories (a
-keyboard or charger "for MacBook Pro 16 inch") are ignored. If the watcher
-fails it is retried on later ticks, with one failure message per day. One-time setup: create an empty standalone page in Notion (not inside the Tasks or Projects database), share it with
-the FRIDAY integration (Connections), copy its id from the URL and set
-`NOTION_STATE_PAGE_ID` in Vercel (and in `.env`, so `npm run verify` can check it). The same page
-also holds the record of which messages went out today. The first run sends a "watcher started"
-message and does not alert on listings already there.
-
-Test without sending or saving: `/api/tick?slot=09:00&dry=1` (the `watcher` field
-shows what would be sent).
-
-To check on it, ask Friday in plain words ("is the MacBook watcher still
-running?"). When a message mentions the watcher, MacBook or CompAsia, the bot
-adds one line from the state page to Claude's instructions: the last successful
-run, whether today's run failed, how many listings were on the page and which
-ones match, and when the watcher last messaged you. Other messages do not get
-this line, so they cost nothing extra. No new tool was added, and no setup is
-needed.
+One-time setup: create an empty standalone page in Notion (not inside the Tasks
+or Projects database), share it with the FRIDAY integration (Connections), copy
+its id from the URL and set `NOTION_STATE_PAGE_ID` in Vercel (and in `.env`, so
+`npm run verify` can check it).
